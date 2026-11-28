@@ -1,6 +1,6 @@
-﻿### Ӳ�����ñ����`usb.ioc` �� `usb_2.ioc`
+### 硬件配置变更：`usb.ioc` → `usb_2.ioc`
 
-| ���� | ��Χ | ��Ŀ | ��ֵ | ��ֵ |
+| 类型 | 范围 | 项目 | 旧值 | 新值 |
 |---|---|---|---|---|
 | MOD | clock | `ADCFreqValue` | - | `24000000` |
 | MOD | clock | `AHBFreq_Value` | - | `48000000` |
@@ -21,14 +21,14 @@
 | MOD | clock | `TimSysFreq_Value` | `8000000` | `48000000` |
 | MOD | clock | `USBFreq_Value` | - | `48000000` |
 | MOD | clock | `VCOOutput2Freq_Value` | - | `8000000` |
-| ADD | peripheral | `SH` | - | `(����)` |
-| ADD | peripheral | `TIM4` | - | `(����)` |
+| ADD | peripheral | `SH` | - | `(新增)` |
+| ADD | peripheral | `TIM4` | - | `(新增)` |
 | ADD | pin | `PA13` | - | `SYS_JTMS-SWDIO` |
 | ADD | pin | `PA14` | - | `SYS_JTCK-SWCLK` |
 | ADD | pin | `PB6` | - | `S_TIM4_CH1` |
 | ADD | pin | `PB7` | - | `S_TIM4_CH2` |
 | ADD | pin | `PB8` | - | `S_TIM4_CH3` |
 | ADD | pin | `PB9` | - | `S_TIM4_CH4` |
-| ADD | pin | `PD0-OSC_IN` | - | `(ռ��)` |
-| ADD | pin | `PD1-OSC_OUT` | - | `(ռ��)` |
+| ADD | pin | `PD0-OSC_IN` | - | `(占用)` |
+| ADD | pin | `PD1-OSC_OUT` | - | `(占用)` |
 | DEL | pin | `VP_SYS_VS_ND` | `SYS_VS_ND` | - |

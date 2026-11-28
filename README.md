@@ -1,12 +1,15 @@
-﻿# ioc2json
+# ioc2json
 
 > **Make STM32 hardware config code-reviewable.**
-> 鎶?CubeMX 鐨?`.ioc` 鍜?Keil 鐨?`.uvprojx` 鍙樻垚鍙?diff銆佸彲杩?CI銆丄I 鑳借鐨勭粨鏋勫寲 JSON銆?
-闆朵緷璧栵紝鍗曟枃浠讹紝鍙敤 Python 3.8+ 鏍囧噯搴撱€?
+> 把 CubeMX 的 `.ioc` 和 Keil 的 `.uvprojx` 变成可 diff、可进 CI、AI 能读的结构化 JSON。
+
+零依赖，单文件，只用 Python 3.8+ 标准库。
+
 ---
 
-## 瀹冭В鍐充粈涔堥棶棰?
-浣犳敼浜嗗紩鑴氾紝鎻愪簡涓?PR銆俁eviewer 鎵撳紑 diff锛岀湅鍒拌繖涓細
+## 它解决什么问题
+
+你改了引脚，提了个 PR。Reviewer 打开 diff，看到这个：
 
 ```diff
 -PA11.Mode=Device
@@ -22,96 +25,130 @@
 +PD0-OSC_IN.Signal=RCC_OSC_IN
 ```
 
-**浠栬兘鐪嬪嚭浣犲共浜嗕粈涔堝悧锛?* 鑳界湅鍑恒€屼綘鍔ㄤ簡涓嶅皯涓滆タ銆嶃€備絾鐪嬩笉鍑鸿繖鏄竴娆°€屾帴鏅舵尟銆佹妸涓婚鎷夊埌 48M銆佺粓浜庤 USB 鑳借窇璧锋潵銆嶇殑瀹屾暣鏀瑰姩銆?
-鐢?`ioc2json`锛堜笅闈㈡槸**鐪熷疄宸ョ▼**锛宍examples/usb.ioc` 鈫?`examples/usb_2.ioc`锛夛細
+**他能看出你干了什么吗？** 能看出「你动了不少东西」。但看不出这是一次「接晶振、把主频拉到 48M、终于让 USB 跑起来」的完整改动。
+
+用 `ioc2json`（下面是**真实工程**，`examples/usb.ioc` → `examples/usb_2.ioc`）：
 
 ```console
 $ python ioc2json.py diff examples/usb.ioc examples/usb_2.ioc
 
-銆愬紩鑴氥€?  ADD  pin       PD0-OSC_IN               - 鈫?(鍗犵敤)
-  ADD  pin       PD1-OSC_OUT              - 鈫?(鍗犵敤)
-  ADD  pin       PA13                     - 鈫?SYS_JTMS-SWDIO
-  ADD  pin       PA14                     - 鈫?SYS_JTCK-SWCLK
-  ADD  pin       PB6                      - 鈫?S_TIM4_CH1
-  ADD  pin       PB7                      - 鈫?S_TIM4_CH2
-  ADD  pin       PB8                      - 鈫?S_TIM4_CH3
-  ADD  pin       PB9                      - 鈫?S_TIM4_CH4
-  DEL  pin       VP_SYS_VS_ND             SYS_VS_ND 鈫?-
+【引脚】
+  ADD  pin       PD0-OSC_IN               - → (占用)
+  ADD  pin       PD1-OSC_OUT              - → (占用)
+  ADD  pin       PA13                     - → SYS_JTMS-SWDIO
+  ADD  pin       PA14                     - → SYS_JTCK-SWCLK
+  ADD  pin       PB6                      - → S_TIM4_CH1
+  ADD  pin       PB7                      - → S_TIM4_CH2
+  ADD  pin       PB8                      - → S_TIM4_CH3
+  ADD  pin       PB9                      - → S_TIM4_CH4
+  DEL  pin       VP_SYS_VS_ND             SYS_VS_ND → -
 
-銆愭椂閽熴€?  MOD  clock     PLLSourceVirtualString   RCC_PLLSOURCE_HSI_DIV2 鈫?-
-  MOD  clock     PLLMUL                   - 鈫?RCC_PLL_MUL6
-  MOD  clock     PLLCLKFreq_Value         8000000 鈫?48000000
-  MOD  clock     USBFreq_Value            - 鈫?48000000
-  MOD  clock     PLLMCOFreq_Value         4000000 鈫?24000000
-  MOD  clock     APB1Freq_Value           8000000 鈫?24000000
-  MOD  clock     APB2Freq_Value           8000000 鈫?48000000
-  MOD  clock     SYSCLKSource             - 鈫?RCC_SYSCLKSOURCE_PLLCLK
-  鈥︼紙鍏?19 椤规椂閽熷彉鍖栵級
+【时钟】
+  MOD  clock     PLLSourceVirtualString   RCC_PLLSOURCE_HSI_DIV2 → -
+  MOD  clock     PLLMUL                   - → RCC_PLL_MUL6
+  MOD  clock     PLLCLKFreq_Value         8000000 → 48000000
+  MOD  clock     USBFreq_Value            - → 48000000
+  MOD  clock     PLLMCOFreq_Value         4000000 → 24000000
+  MOD  clock     APB1Freq_Value           8000000 → 24000000
+  MOD  clock     APB2Freq_Value           8000000 → 48000000
+  MOD  clock     SYSCLKSource             - → RCC_SYSCLKSOURCE_PLLCLK
+  …（共 19 项时钟变化）
 
-銆愬璁俱€?  ADD  peripheral SH                      - 鈫?(鏂板)
-  ADD  peripheral TIM4                    - 鈫?(鏂板)
+【外设】
+  ADD  peripheral SH                      - → (新增)
+  ADD  peripheral TIM4                    - → (新增)
 
-鍚堣 30 澶勫彉鍖栵細鑷村懡 0 / 璀﹀憡 30 / 鎻愮ず 0
+合计 30 处变化：致命 0 / 警告 30 / 提示 0
 ```
 
-**涓€鐪艰兘璇诲嚭鏉ョ殑鏁呬簨**锛氭帴浜?PD0/PD1 鐨勫閮ㄦ櫠鎸?鈫?PLL脳6 鎶婁富棰戞媺鍒?48MHz 鈫?`USBFreq_Value` 缁堜簬鏈変簡 48MHz 鈫?USB 鑳芥灇涓句簡锛涢『鎵嬫妸 SYS 浠?`No_Debug` 鎹㈡垚 SWD锛堟墍浠?`VP_SYS_VS_ND` 娑堝け銆丳A13/PA14 鍑虹幇锛夛紝鍙堝姞浜?TIM4 鍥涜矾 PWM銆?
-**杩欐鏄‖浠?review 瑕佺湅鐨勪笢瑗?*锛岃€屽師濮?diff 閲屽畠鏄竴鍫嗘暎涔辩殑 `key=value`銆?
-Keil 宸ョ▼鍚岀悊锛?
+**一眼能读出来的故事**：接了 PD0/PD1 的外部晶振 → PLL×6 把主频拉到 48MHz → `USBFreq_Value` 终于有了 48MHz → USB 能枚举了；顺手把 SYS 从 `No_Debug` 换成 SWD（所以 `VP_SYS_VS_ND` 消失、PA13/PA14 出现），又加了 TIM4 四路 PWM。
+
+**这正是硬件 review 要看的东西**，而原始 diff 里它是一堆散乱的 `key=value`。
+
+Keil 工程同理：
+
 ```console
 $ python ioc2json.py diff examples/Project.uvprojx examples/Project_v2.uvprojx
 
-銆愮洰鏍囥€?  MOD  target.Target 1 device     STM32F103C8 鈫?STM32F103CB
-  MOD  target.Target 1 flash      0x08000000+0x10000(64KB) 鈫?0x08000000+0x20000(128KB)
-  MOD  target.Target 1 optim      1 鈫?3
-  MOD  target.Target 1 output_name yun 鈫?yun_v2
+【目标】
+  MOD  target.Target 1 device     STM32F103C8 → STM32F103CB
+  MOD  target.Target 1 flash      0x08000000+0x10000(64KB) → 0x08000000+0x20000(128KB)
+  MOD  target.Target 1 optim      1 → 3
+  MOD  target.Target 1 output_name yun → yun_v2
 
-銆愬畯瀹氫箟銆?  ADD  define    HSE_VALUE=8000000        - 鈫?HSE_VALUE=8000000
+【宏定义】
+  ADD  define    HSE_VALUE=8000000        - → HSE_VALUE=8000000
 
-銆愬ご鏂囦欢璺緞銆?  ADD  include   .\Bsp                    - 鈫?.\Bsp
+【头文件路径】
+  ADD  include   .\Bsp                    - → .\Bsp
 
-銆愭簮鏂囦欢銆?  ADD  file      .\Hardware\motor.c       - 鈫?motor.c
+【源文件】
+  ADD  file      .\Hardware\motor.c       - → motor.c
 
-鍚堣 7 澶勫彉鍖栵細鑷村懡 2 / 璀﹀憡 3 / 鎻愮ず 2
+合计 7 处变化：致命 2 / 警告 3 / 提示 2
 ```
 
-鎹㈣姱鐗囦細琚爣鎴?**鑷村懡**锛屽苟涓旂洿鎺ュ憡璇変綘 Flash 浠?64KB 鍙樻垚浜?128KB鈥斺€旇繖绫绘敼鍔ㄥ繀椤绘湁浜虹‘璁ゃ€?
----
-
-## 涓轰粈涔堜笉鐢ㄦ櫘閫?diff
-
-| | 鏅€?`git diff` | `ioc2json diff` |
-|---|---|---|
-| 寮曡剼浠?USART 鏀规垚 GPIO | 涓よ `Signal=` 鍙樹簡锛岀湅涓嶅嚭璇箟 | `PA11: USB_DM 鈫?GPIO_Output` |
-| 鎹㈣姱鐗?| 涓€琛?`<Device>` 鍙樹簡 | 鏍囦负 **鑷村懡**锛屽苟鎻愮ず Flash/RAM 鍙樺寲 |
-| 鏃堕挓鏀瑰姩 | 涓€琛岄鐜囨暟瀛?| 褰掑埌銆愭椂閽熴€戯紝鍗曠嫭鎴愮粍 |
-| 寮曡剼鏍囩/涓婁笅鎷?| 鍩嬪湪涓€鍫?key 閲?| 褰掑埌瀵瑰簲鐨?`pin.PAxx` 涓?|
-| CI 鑳戒笉鑳借嚜鍔ㄦ嫤 | 涓嶈兘 | 鍙互锛岄潪闆堕€€鍑?+ annotation |
+换芯片会被标成 **致命**，并且直接告诉你 Flash 从 64KB 变成了 128KB——这类改动必须有人确认。
 
 ---
 
-## 蹇€熷紑濮?
+## 喂给 AI 也读得懂
+
+`.ioc` 变成结构化 JSON 之后，模型才真正能判断硬件冲突。
+
 ```bash
-# 杞?JSON
+python ioc2json.py parse board.ioc -o board.json
+```
+
+把 `board.json` 丢给任意 LLM，问「这份配置有什么硬件风险」，它会告诉你：
+
+- PLL 源是 HSI/2 且未倍频，USB 拿不到 48MHz，根本无法枚举
+- PA11 被配成 GPIO 输出，但它是 USB_DM 固定引脚，会和 D− 线争用
+- SYS 设成 No_Debug 会释放 SWD 引脚，固件跑飞后救不回来
+
+散在 100 多行 `key=value` 里的 `.ioc`，模型得自己拼这些信息；结构化之后 `pins.PA11.Signal = GPIO_Output` 加上 `mcu.CPN = STM32F103C8T6`，冲突一眼可见。
+
+---
+
+## 为什么不用普通 diff
+
+| | 普通 `git diff` | `ioc2json diff` |
+|---|---|---|
+| 引脚从 USART 改成 GPIO | 两行 `Signal=` 变了，看不出语义 | `PA11: USB_DM → GPIO_Output` |
+| 换芯片 | 一行 `<Device>` 变了 | 标为 **致命**，并提示 Flash/RAM 变化 |
+| 时钟改动 | 一行频率数字 | 归到【时钟】，单独成组 |
+| 引脚标签/上下拉 | 埋在一堆 key 里 | 归到对应的 `pin.PAxx` 下 |
+| CI 能不能自动拦 | 不能 | 可以，非零退出 + annotation |
+
+---
+
+## 快速开始
+
+```bash
+# 转 JSON
 python ioc2json.py parse board.ioc -o board.json
 python ioc2json.py parse Project.uvprojx -o project.json
 
-# 璇箟 diff锛堟瘮鍘熸枃浠讹紝涔熷彲浠ユ瘮宸茬粡杞ソ鐨?json锛?python ioc2json.py diff old.ioc new.ioc
+# 语义 diff（比原文件，也可以比已经转好的 json）
+python ioc2json.py diff old.ioc new.ioc
 python ioc2json.py diff old.json new.json
 
-# 杈撳嚭鏍煎紡
-python ioc2json.py diff a.ioc b.ioc --format human      # 榛樿锛岀粓绔湅
-python ioc2json.py diff a.ioc b.ioc --format markdown   # 璐?PR 璇勮
+# 输出格式
+python ioc2json.py diff a.ioc b.ioc --format human      # 默认，终端看
+python ioc2json.py diff a.ioc b.ioc --format markdown   # 贴 PR 评论
 python ioc2json.py diff a.ioc b.ioc --format github     # GitHub Actions annotation
-python ioc2json.py diff a.ioc b.ioc --format json       # 缁欒剼鏈?AI 鐢?```
-
-閫€鍑虹爜锛氭湁鍙樺寲杩斿洖 `1`锛屾棤鍙樺寲杩斿洖 `0`銆傜敤 `--fail-on` 璋冩暣鐏垫晱搴︼細
-
-```bash
---fail-on none    # 姘歌繙杩斿洖 0锛屽彧鎵撳嵃
---fail-on fatal   # 鍙湁鎹㈣姱鐗?鎹㈡牳鎵嶅け璐?--fail-on any     # 榛樿锛屼换浣曞彉鍖栭兘澶辫触
+python ioc2json.py diff a.ioc b.ioc --format json       # 给脚本/AI 用
 ```
 
-## 缁撴瀯鍖栬緭鍑洪暱浠€涔堟牱
+退出码：有变化返回 `1`，无变化返回 `0`。用 `--fail-on` 调整灵敏度：
+
+```bash
+--fail-on none    # 永远返回 0，只打印
+--fail-on fatal   # 只有换芯片/换核才失败
+--fail-on any     # 默认，任何变化都失败
+```
+
+## 结构化输出长什么样
 
 ```json
 {
@@ -128,12 +165,14 @@ python ioc2json.py diff a.ioc b.ioc --format json       # 缁欒剼鏈?AI 鐢?``
 }
 ```
 
-`raw` 瀛楁淇濈暀鍏ㄩ儴鍘熷 key锛屾墍浠?*涓嶄細涓俊鎭?*鈥斺€旀柊鐗堟湰 CubeMX 鍔犱簡鏂板弬鏁帮紝JSON 閲岀収鏍疯兘鎵惧埌銆佽兘 diff銆?
+`raw` 字段保留全部原始 key，所以**不会丢信息**——新版本 CubeMX 加了新参数，JSON 里照样能找到、能 diff。
+
 ---
 
-## 杩?CI锛氳寮曡剼鏀瑰姩蹇呴』琚?review
+## 进 CI：让引脚改动必须被 review
 
-`.github/workflows/hw-config-diff.yml`锛?
+`.github/workflows/hw-config-diff.yml`：
+
 ```yaml
 name: Hardware Config Diff
 
@@ -155,46 +194,52 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Collect changed hardware files
-        id: changed
+      - name: Semantic hardware diff
         run: |
-          git diff --name-only origin/${{ github.base_ref }}...HEAD > changed.txt
-          cat changed.txt
-
-      - name: Semantic diff
-        run: |
-          set +e
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
           while read -r f; do
             case "$f" in
               *.ioc|*.uvprojx)
                 base=$(basename "$f")
-                dir=$(dirname "$f")
-                git show origin/${{ github.base_ref }}:"$f" > "/tmp/old_$base" 2>/dev/null || continue
-                echo "## $f" >> $GITHUB_STEP_SUMMARY
-                python ioc2json.py diff "/tmp/old_$base" "$f" --format markdown >> $GITHUB_STEP_SUMMARY
+                git show "origin/${{ github.base_ref }}:$f" > "/tmp/old_$base" 2>/dev/null || continue
+                echo "## $f" >> "$GITHUB_STEP_SUMMARY"
+                python ioc2json.py diff "/tmp/old_$base" "$f" --format markdown >> "$GITHUB_STEP_SUMMARY"
                 python ioc2json.py diff "/tmp/old_$base" "$f" --format github --fail-on fatal
                 ;;
             esac
           done < changed.txt
 ```
 
-鏁堟灉锛?
-- PR 鐨?**Summary 椤?*鐩存帴鍑虹幇涓€寮犮€岀‖浠堕厤缃彉鏇淬€嶈〃
-- 鎹㈣姱鐗囥€佹崲鍐呮牳杩欑被鏀瑰姩浼氬湪 **Files changed** 椤垫爣绾?- 寮曡剼绾ф敼鍔ㄥ彧浣滀负 warning锛屼笉闃绘柇鍚堝苟
+效果：
+
+- PR 的 **Summary 页**直接出现一张「硬件配置变更」表
+- 换芯片、换内核这类改动会在 **Files changed** 页标红
+- 引脚级改动只作为 warning，不阻断合并
 
 ---
 
-## 鏀寔鑼冨洿
+## 支持范围
 
-| 鏂囦欢 | 瑙ｆ瀽鍑轰粈涔?|
+| 文件 | 解析出什么 |
 |---|---|
-| `.ioc` (CubeMX) | MCU 鍨嬪彿/灏佽銆佹墍鏈夊紩鑴?Signal/Mode/GPIO 鍙傛暟銆丷CC 鏃堕挓鏍戙€丯VIC 浼樺厛绾с€佸璁鹃厤缃€佸伐绋嬭缃紙宸ュ叿閾?鍫嗘爤/鍥轰欢鍖咃級 |
-| `.uvprojx` / `.uvproj` (Keil MDK) | 鐩爣鍚嶃€佽姱鐗囥€佸唴鏍搞€丗lash/RAM 甯冨眬銆佺紪璇戝櫒鐗堟湰銆佸畯瀹氫箟銆乮nclude 璺緞銆佹簮鏂囦欢鍒嗙粍涓庢竻鍗曘€佷紭鍖栫瓑绾?|
+| `.ioc` (CubeMX) | MCU 型号/封装、所有引脚 Signal/Mode/GPIO 参数、RCC 时钟树、NVIC 优先级、外设配置、工程设置（工具链/堆栈/固件包） |
+| `.uvprojx` / `.uvproj` (Keil MDK) | 目标名、芯片、内核、Flash/RAM 布局、编译器版本、宏定义、include 路径、源文件分组与清单、优化等级 |
 
-`.ioc` 鐨?`raw` 娈典繚鐣欏叏閮ㄥ師濮嬮敭鍊硷紝`.uvprojx` 淇濈暀瀹屾暣 XML 鏍戝彲杩芥函銆?
-## 宸茬煡闄愬埗
+`.ioc` 的 `raw` 段保留全部原始键值，`.uvprojx` 保留完整 XML 树可追溯。
 
-- `.ioc` 鐨勫紩鑴氱敤 `Signal`/`Mode` 鍒ゆ柇锛孋ubeMX 鏋佸皯鏁扮増鏈細鐢ㄥ埆鐨勫瓧娈靛悕锛屾鏃跺洖钀藉埌鍘熷閿€煎姣?- Keil 鐨?`.uvoptx`锛堣皟璇?鏂偣閰嶇疆锛変笉瑙ｆ瀽锛岄偅鏄釜浜烘湰鍦版枃浠讹紝鏈潵涔熶笉璇ヨ繘鐗堟湰搴?- 涓嶈В鏋?`.mxproject`锛圕ubeMX 鐨勫伐绋嬪厓鏁版嵁锛屽嚑涔庝笉鍚彲 review 鐨勪俊鎭級
+## 测试
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+25 个用例，断言的是真实工程的演进：`examples/usb.ioc` → `examples/usb_2.ioc` 必须恰好被识别出「接晶振、PLL 到 48MHz、开 SWD、加 TIM4」这些变化。改坏解析器或 diff 逻辑会立刻红。
+
+## 已知限制
+
+- `.ioc` 的引脚用 `Signal`/`Mode` 判断，CubeMX 极少数版本会用别的字段名，此时回落到原始键值对比
+- Keil 的 `.uvoptx`（调试/断点配置）不解析，那是个人本地文件，本来也不该进版本库
+- 不解析 `.mxproject`（CubeMX 的工程元数据，几乎不含可 review 的信息）
 
 ## License
 
