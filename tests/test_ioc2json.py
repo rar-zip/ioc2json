@@ -211,6 +211,33 @@ class TestCli(unittest.TestCase):
         r = self._run("diff", IOC_A, IOC_B, "--format", "markdown")
         self.assertIn("| 类型 | 范围 | 项目 | 旧值 | 新值 |", r.stdout)
 
+    # ---- 免子命令的简写入口 ----
+
+    def test_auto_diff_without_subcommand(self):
+        """两个文件就自动 diff，这是 README 首屏教的用法。"""
+        r = self._run(IOC_A, IOC_B)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("【引脚】", r.stdout)
+
+    def test_auto_parse_without_subcommand(self):
+        """一个文件就自动转 JSON，输出到同名 .json。"""
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "board.ioc")
+            shutil.copyfile(IOC_A, src)
+            r = self._run(src)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            out = os.path.join(d, "board.json")
+            self.assertTrue(os.path.exists(out), "应生成 board.json")
+            data = json.load(open(out, encoding="utf-8"))
+            self.assertEqual(data["mcu"]["CPN"], "STM32F103C8T6")
+
+    def test_no_args_prints_usage(self):
+        r = self._run()
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("ioc2json A.ioc B.ioc", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

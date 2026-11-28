@@ -493,8 +493,29 @@ def render_markdown(changes, a, b):
 # ============================================================ CLI
 
 def main():
-    ap = argparse.ArgumentParser(description="STM32 .ioc / Keil .uvprojx 结构化与 diff")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    argv = sys.argv[1:]
+
+    # 不带子命令时自动推断：两个文件 = diff，一个文件 = parse
+    # 这样日常只需要 `ioc2json a.ioc b.ioc`，不用记子命令
+    if not argv or argv[0] not in ("parse", "diff", "-h", "--help"):
+        files = [a for a in argv if not a.startswith("-") and os.path.isfile(a)]
+        if len(files) >= 2:
+            argv = ["diff"] + argv
+        elif len(files) == 1 and not any(a in ("-o", "--out") for a in argv):
+            base = os.path.splitext(files[0])[0]
+            argv = ["parse", files[0], "-o", base + ".json"]
+        elif not argv:
+            print("用法:\n"
+                  "  ioc2json A.ioc B.ioc        # 比较两个工程（自动 diff）\n"
+                  "  ioc2json board.ioc           # 转成 board.json\n"
+                  "  ioc2json parse|diff ...      # 显式模式（见 --help）")
+            sys.exit(0)
+
+    ap = argparse.ArgumentParser(
+        prog="ioc2json",
+        description="STM32 .ioc / Keil .uvprojx 结构化与语义 diff",
+        epilog="还可以直接 ioc2json A.ioc B.ioc 而省略 diff。")
+    sub = ap.add_subparsers(dest="cmd")
 
     p1 = sub.add_parser("parse", help="转成 JSON")
     p1.add_argument("src")
@@ -510,7 +531,7 @@ def main():
                     choices=["none", "fatal", "warn", "any"],
                     help="出现什么级别就非零退出（默认 any：CI 里任何变化都让人来看一眼）")
 
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     if a.cmd == "parse":
         doc = load(a.src)
