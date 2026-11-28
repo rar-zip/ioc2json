@@ -222,16 +222,21 @@ class TestCli(unittest.TestCase):
     def test_auto_parse_without_subcommand(self):
         """一个文件就自动转 JSON，输出到同名 .json。"""
         import shutil
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
+        d = os.path.join(HERE, "_tmp_autoparse")
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d, exist_ok=True)
+        try:
             src = os.path.join(d, "board.ioc")
             shutil.copyfile(IOC_A, src)
             r = self._run(src)
             self.assertEqual(r.returncode, 0, r.stderr)
             out = os.path.join(d, "board.json")
             self.assertTrue(os.path.exists(out), "应生成 board.json")
-            data = json.load(open(out, encoding="utf-8"))
+            with open(out, encoding="utf-8") as fh:
+                data = json.load(fh)
             self.assertEqual(data["mcu"]["CPN"], "STM32F103C8T6")
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
 
     def test_no_args_prints_usage(self):
         r = self._run()
