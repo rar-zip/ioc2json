@@ -170,8 +170,14 @@ class TestDiffKeil(unittest.TestCase):
 
 class TestCli(unittest.TestCase):
     def _run(self, *args):
+        # Windows runner 上 Python 默认 stdout 编码可能是 cp1252/cp936，
+        # 子进程输出中文会直接丢字节。强制 UTF-8，保证测试跨平台一致。
+        env = dict(os.environ)
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
         return subprocess.run([sys.executable, os.path.join(ROOT, "ioc2json.py")] + list(args),
-                              capture_output=True, text=True, encoding="utf-8")
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=env)
 
     def test_exit_code_when_changed(self):
         r = self._run("diff", IOC_A, IOC_B)
