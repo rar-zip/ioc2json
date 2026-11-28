@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.8', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  hw-diff:
+    name: Hardware config diff
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Diff changed hardware files
+        run: |
+          BASE="origin/${{ github.base_ref }}"
+          git diff --name-only "$BASE...HEAD" > changed.txt
+          found=0
+          while read -r f; do
+            case "$f" in
+              *.ioc|*.uvprojx)
+                found=1
+                base=$(basename "$f")
+                if git show "$BASE:$f" > "/tmp/old_$base" 2>/dev/null; then
+                  echo "## \`$f\`" >> "$GITHUB_STEP_SUMMARY"
+                  echo "" >> "$GITHUB_STEP_SUMMARY"
+                  python ioc2json.py diff "/tmp/old_$base" "$f" --format markdown >> "$GITHUB_STEP_SUMMARY"
+                  echo "" >> "$GITHUB_STEP_SUMMARY"
+                  python ioc2json.py diff "/tmp/old_$base" "$f" --format github --fail-on fatal
+                else
+                  echo "## \`$f\` (新增文件)" >> "$GITHUB_STEP_SUMMARY"
+                fi
+                ;;
+            esac
+          done < changed.txt
+          if [ "$found" = "0" ]; then
+            echo "没有 .ioc / .uvprojx 变更。" >> "$GITHUB_STEP_SUMMARY"
+          fi
