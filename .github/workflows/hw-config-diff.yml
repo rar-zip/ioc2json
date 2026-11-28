@@ -1,0 +1,44 @@
+﻿name: Hardware Config Diff
+
+on:
+  pull_request:
+    paths:
+      - '**/*.ioc'
+      - '**/*.uvprojx'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: unit test
+        run: python -m unittest discover -s tests -v
+
+  diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Semantic hardware diff
+        run: |
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          while read -r f; do
+            case "$f" in
+              *.ioc|*.uvprojx)
+                base=$(basename "$f")
+                git show "origin/${{ github.base_ref }}:$f" > "/tmp/old_$base" 2>/dev/null || continue
+                echo "## $f" >> "$GITHUB_STEP_SUMMARY"
+                python ioc2json.py diff "/tmp/old_$base" "$f" --format markdown >> "$GITHUB_STEP_SUMMARY"
+                python ioc2json.py diff "/tmp/old_$base" "$f" --format github --fail-on fatal
+                ;;
+            esac
+          done < changed.txt
