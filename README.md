@@ -1,5 +1,9 @@
 # ioc2json
 
+[![CI](https://github.com/rar-zip/ioc2json/actions/workflows/ci.yml/badge.svg)](https://github.com/rar-zip/ioc2json/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
+
 > **Make STM32 hardware config code-reviewable.**
 > 把 CubeMX 的 `.ioc` 和 Keil 的 `.uvprojx` 变成可 diff、可进 CI、AI 能读的结构化 JSON。
 

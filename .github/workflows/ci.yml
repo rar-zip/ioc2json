@@ -12,8 +12,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ['3.8', '3.12']
+        # ubuntu-latest 已经是 24.04，上面没有 Python 3.8 的二进制；
+        # macos-latest 是 arm64，3.8 同样不可用。所以旧版本只在 x64 Linux 上验。
+        include:
+          - os: ubuntu-latest
+            python: '3.12'
+          - os: ubuntu-22.04
+            python: '3.8'
+          - os: windows-latest
+            python: '3.8'
+          - os: windows-latest
+            python: '3.12'
+          - os: macos-latest
+            python: '3.12'
     env:
       # Windows runner 的默认控制台编码不是 UTF-8，中文 docstring 会打不出来
       PYTHONIOENCODING: utf-8
