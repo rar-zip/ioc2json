@@ -37,6 +37,27 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -s tests -v
 
+  build:
+    name: Build package
+    runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade build
+          python -m build
+      - name: Install the wheel and run the console script
+        run: |
+          python -m pip install dist/*.whl
+          ioc2json --help
+          ioc2json examples/usb.ioc examples/usb_2.ioc || true
+
   hw-diff:
     name: Hardware config diff
     if: github.event_name == 'pull_request'
